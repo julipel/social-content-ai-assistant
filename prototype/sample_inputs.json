@@ -1,0 +1,28 @@
+{
+  "samples": [
+    {
+      "niche": "beauty",
+      "platform": "Instagram",
+      "goal": "engagement",
+      "topic": "вечерний уход за кожей без перегруза",
+      "format": "draft",
+      "tone": "friendly"
+    },
+    {
+      "niche": "food",
+      "platform": "Telegram",
+      "goal": "trust",
+      "topic": "сезонные продукты и бюджет семьи",
+      "format": "ideas",
+      "tone": "expert"
+    },
+    {
+      "niche": "services",
+      "platform": "VK",
+      "goal": "leads",
+      "topic": "первая консультация для нового клиента",
+      "format": "cta",
+      "tone": "sales-light"
+    }
+  ]
+}
