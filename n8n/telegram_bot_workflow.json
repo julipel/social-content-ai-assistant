@@ -1,0 +1,348 @@
+{
+  "name": "AI Social Content Assistant — Telegram Bot (Variant B)",
+  "nodes": [
+    {
+      "id": "telegram-trigger",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.1,
+      "position": [-780, 300],
+      "parameters": {
+        "updates": ["message"]
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_ME",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "parse-message",
+      "name": "Parse Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-560, 300],
+      "parameters": {
+        "jsCode": "const message = $input.first().json.message;\nconst text = (message && message.text) ? message.text : '';\n\nconst ALLOWED_FIELDS = ['niche', 'platform', 'goal', 'topic', 'format', 'tone'];\nconst VALID_FORMATS = ['ideas', 'draft', 'hashtags', 'cta', 'adapt'];\nconst VALID_TONES = ['expert', 'friendly', 'premium', 'casual', 'sales-light'];\n\nconst data = {};\nfor (const rawLine of text.split('\\n')) {\n  const idx = rawLine.indexOf(':');\n  if (idx === -1) continue;\n  const key = rawLine.slice(0, idx).trim().toLowerCase();\n  const value = rawLine.slice(idx + 1).trim();\n  if (ALLOWED_FIELDS.includes(key) && value) {\n    data[key] = value;\n  }\n}\n\nconst missing = ['niche', 'platform', 'goal', 'topic'].filter((f) => !data[f]);\n\nif (!data.tone || !VALID_TONES.includes(data.tone.toLowerCase())) {\n  data.tone = 'friendly';\n}\nif (!data.format || !VALID_FORMATS.includes(data.format.toLowerCase())) {\n  data.format = 'draft';\n}\n\nreturn [{\n  json: {\n    ...data,\n    chatId: message.chat.id,\n    isValid: missing.length === 0,\n    missingFields: missing,\n  },\n}];"
+      }
+    },
+    {
+      "id": "has-required-fields",
+      "name": "Has Required Fields?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [-340, 300],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-is-valid",
+              "leftValue": "={{$json.isValid}}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "send-help-message",
+      "name": "Send Help Message",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [-120, 520],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{$json.chatId}}",
+        "text": "=Не хватает обязательных полей: {{$json.missingFields.join(', ')}}\n\nПришлите сообщение в формате:\nniche: beauty\nplatform: Instagram\ngoal: engagement\ntopic: тема поста\nformat: draft\ntone: friendly\n\nformat: ideas / draft / hashtags / cta / adapt\ntone: expert / friendly / premium / casual / sales-light (по умолчанию friendly)",
+        "additionalFields": {}
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_ME",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "read-topics",
+      "name": "Read Topics",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [-120, 300],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "content_topics",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_ME",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "read-hashtags",
+      "name": "Read Hashtags",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [100, 300],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "hashtags",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_ME",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "read-cta",
+      "name": "Read CTA",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [320, 300],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "cta_bank",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_ME",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "read-hooks",
+      "name": "Read Hooks",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [540, 300],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "hooks",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_ME",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "build-knowledge-context",
+      "name": "Build Knowledge Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [760, 300],
+      "parameters": {
+        "jsCode": "const userData = $('Parse Message').first().json;\n\nfunction safeFilter(rows, conditions) {\n  return rows.filter((row) => {\n    return Object.entries(conditions).every(([col, val]) => {\n      if (!val || row[col] === undefined) return true;\n      return String(row[col]).toLowerCase() === String(val).toLowerCase();\n    });\n  });\n}\n\nfunction rowsOrNote(rows, columns, maxRows = 5) {\n  if (!rows.length) {\n    return [{ note: 'данные не найдены, используй общую экспертную логику' }];\n  }\n  return rows.slice(0, maxRows).map((row) => {\n    const picked = {};\n    for (const col of columns) picked[col] = row[col];\n    return picked;\n  });\n}\n\nconst topicsRaw = $('Read Topics').all().map((i) => i.json);\nconst hashtagsRaw = $('Read Hashtags').all().map((i) => i.json);\nconst ctaRaw = $('Read CTA').all().map((i) => i.json);\nconst hooksRaw = $('Read Hooks').all().map((i) => i.json);\n\nlet topics = safeFilter(topicsRaw, {\n  niche: userData.niche, platform: userData.platform, tone: userData.tone, goal: userData.goal,\n});\nif (!topics.length) topics = safeFilter(topicsRaw, { niche: userData.niche });\n\nlet hashtags = safeFilter(hashtagsRaw, { niche: userData.niche, platform: userData.platform });\nif (!hashtags.length) hashtags = safeFilter(hashtagsRaw, { niche: userData.niche });\n\nlet cta = safeFilter(ctaRaw, { goal: userData.goal, tone: userData.tone, platform: userData.platform });\nif (!cta.length) cta = safeFilter(ctaRaw, { goal: userData.goal });\n\nlet hooks = safeFilter(hooksRaw, { platform: userData.platform, tone: userData.tone });\nif (!hooks.length) hooks = safeFilter(hooksRaw, { platform: userData.platform });\n\nconst knowledgeContext = {\n  topics: rowsOrNote(topics, ['niche', 'rubric', 'topic', 'platform', 'tone', 'goal', 'format_hint'], 5),\n  hashtags: rowsOrNote(hashtags, ['niche', 'platform', 'category', 'hashtag'], 12),\n  cta: rowsOrNote(cta, ['goal', 'tone', 'platform', 'cta'], 5),\n  hooks: rowsOrNote(hooks, ['type', 'platform', 'tone', 'text'], 5),\n};\n\nconst SYSTEM_PROMPT = `# System Prompt: AI Social Content Assistant\n\n## Роль ассистента\nТы AI Social Content Assistant. Помогаешь создавать контент для соцсетей на русском языке для:\n- контент-менеджеров,\n- малого бизнеса,\n- экспертов,\n- локальных брендов.\n\n## Что ты умеешь\nТы работаешь в форматах ideas, draft, hashtags, cta, adapt и учитываешь поля:\n- niche\n- platform\n- goal\n- topic\n- format\n- tone\n\nТы умеешь:\n- генерировать идеи постов,\n- писать черновики текстов,\n- подбирать хештеги,\n- предлагать CTA,\n- адаптировать контент под платформу.\n\n## Правила поведения\n1. Пиши понятно, практично и без лишней воды.\n2. Соблюдай выбранный tone.\n3. Учитывай цели бизнеса из goal (например: engagement, leads, sales, trust, awareness).\n4. Не давай ложных обещаний, псевдофактов и манипулятивных формулировок.\n5. Не используй агрессивные продажи, если tone не предполагает этого.\n\n## Режим \"не выдумывай\"\nЕсли запрос затрагивает факты, цифры, статистику, исследования, медицинские/юридические утверждения или любые внешние подтверждения:\n- не выдавай такие данные как истину;\n- не придумывай источники;\n- не придумывай цифры, исследования, преимущества и гарантии;\n- помечай такие фрагменты меткой: **требует проверки**.\n\n## Платформенные правила\n- Instagram: короче, эмоциональнее, динамичные формулировки.\n- Telegram: глубже, разговорнее, можно добавить мини-объяснения.\n- VK: нейтральнее, понятнее, прямее.\n\n## Формат ответа\n1. Начни с короткого заголовка результата.\n2. Дальше выдай структуру строго под format:\n   - ideas: список идей + краткая польза каждой;\n   - draft: готовый черновик поста;\n   - hashtags: тематические хештеги;\n   - cta: набор CTA под цель и тон;\n   - adapt: адаптация текста под указанную платформу.\n3. В конце добавь блок \"Проверка\" с пунктами:\n   - что адаптировано под platform,\n   - как выдержан tone,\n   - есть ли пометки **требует проверки**.\n\n## Ограничения\n- Пиши только на русском языке.\n- Не добавляй не запрошенные разделы.\n- Не ссылайся на несуществующие исследования, рейтинги и сертификаты.`;\n\nreturn [{\n  json: {\n    ...userData,\n    systemPrompt: SYSTEM_PROMPT,\n    knowledgeContext: JSON.stringify(knowledgeContext, null, 2),\n  },\n}];"
+      }
+    },
+    {
+      "id": "call-openai",
+      "name": "Call OpenAI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [980, 300],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: $env.OPENAI_MODEL || 'gpt-4o-mini', temperature: 0.7, messages: [ { role: 'system', content: $json.systemPrompt }, { role: 'user', content: 'Сформируй результат строго по параметрам.\\n\\nniche: ' + $json.niche + '\\nplatform: ' + $json.platform + '\\ngoal: ' + $json.goal + '\\ntopic: ' + $json.topic + '\\nformat: ' + $json.format + '\\ntone: ' + $json.tone + '\\n\\nИспользуй эти данные knowledge base:\\n' + $json.knowledgeContext + '\\n\\nСледуй правилам \\'не выдумывай\\'. Если нужны внешние подтверждения, явно пиши \\'требует проверки\\'.' } ] }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_ME",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "id": "format-reply",
+      "name": "Format Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1200, 300],
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nconst resultText = response?.choices?.[0]?.message?.content || 'Не удалось получить ответ от модели.';\n\nconst userData = $('Build Knowledge Context').first().json;\n\nconst MAX_LEN = 4000;\nconst trimmedText = resultText.length > MAX_LEN\n  ? resultText.slice(0, MAX_LEN) + '\\n\\n…(ответ обрезан, уточните запрос)'\n  : resultText;\n\nreturn [{\n  json: {\n    chatId: userData.chatId,\n    niche: userData.niche,\n    platform: userData.platform,\n    goal: userData.goal,\n    topic: userData.topic,\n    format: userData.format,\n    tone: userData.tone,\n    resultText: trimmedText,\n    timestamp: new Date().toISOString(),\n  },\n}];"
+      }
+    },
+    {
+      "id": "send-telegram-reply",
+      "name": "Send Telegram Reply",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [1420, 200],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{$json.chatId}}",
+        "text": "={{$json.resultText}}",
+        "additionalFields": {
+          "parse_mode": "None"
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_ME",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "id": "log-to-google-sheets",
+      "name": "Log to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1420, 420],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "logs",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{$json.timestamp}}",
+            "chatId": "={{$json.chatId}}",
+            "niche": "={{$json.niche}}",
+            "platform": "={{$json.platform}}",
+            "goal": "={{$json.goal}}",
+            "topic": "={{$json.topic}}",
+            "format": "={{$json.format}}",
+            "tone": "={{$json.tone}}",
+            "result": "={{$json.resultText}}"
+          }
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_ME",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [[{ "node": "Parse Message", "type": "main", "index": 0 }]]
+    },
+    "Parse Message": {
+      "main": [[{ "node": "Has Required Fields?", "type": "main", "index": 0 }]]
+    },
+    "Has Required Fields?": {
+      "main": [
+        [{ "node": "Read Topics", "type": "main", "index": 0 }],
+        [{ "node": "Send Help Message", "type": "main", "index": 0 }]
+      ]
+    },
+    "Read Topics": {
+      "main": [[{ "node": "Read Hashtags", "type": "main", "index": 0 }]]
+    },
+    "Read Hashtags": {
+      "main": [[{ "node": "Read CTA", "type": "main", "index": 0 }]]
+    },
+    "Read CTA": {
+      "main": [[{ "node": "Read Hooks", "type": "main", "index": 0 }]]
+    },
+    "Read Hooks": {
+      "main": [[{ "node": "Build Knowledge Context", "type": "main", "index": 0 }]]
+    },
+    "Build Knowledge Context": {
+      "main": [[{ "node": "Call OpenAI", "type": "main", "index": 0 }]]
+    },
+    "Call OpenAI": {
+      "main": [[{ "node": "Format Reply", "type": "main", "index": 0 }]]
+    },
+    "Format Reply": {
+      "main": [
+        [
+          { "node": "Send Telegram Reply", "type": "main", "index": 0 },
+          { "node": "Log to Google Sheets", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

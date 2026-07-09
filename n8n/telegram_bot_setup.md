@@ -1,0 +1,94 @@
+# Настройка Telegram-бота в n8n (Вариант B)
+
+Готовый workflow: `n8n/telegram_bot_workflow.json`.
+Реализует сценарий из `n8n/mini_demo_workflow.md`: **Telegram Trigger → Google Sheets → OpenAI → Telegram Reply**, без написания отдельного сервиса — всё собрано визуально в n8n.
+
+## Схема workflow
+
+```
+Telegram Trigger
+      │
+Parse Message (Code)
+      │
+Has Required Fields? (IF)
+   │ true              │ false
+   ▼                    ▼
+Read Topics       Send Help Message
+   │
+Read Hashtags
+   │
+Read CTA
+   │
+Read Hooks
+   │
+Build Knowledge Context (Code)
+   │
+Call OpenAI (HTTP Request)
+   │
+Format Reply (Code)
+   │            │
+Send Telegram   Log to Google Sheets
+Reply
+```
+
+`Parse Message`, `Build Knowledge Context` и `Format Reply` — это точное повторение логики `prototype/prompt_runner.py` (парсинг полей, `_safe_filter` с fallback, `rows_or_note`, системный промпт), перенесённое в Code-узлы n8n.
+
+## 1. Подготовка
+
+### 1.1 Telegram-бот
+1. Напишите [@BotFather](https://t.me/BotFather), выполните `/newbot`, получите токен.
+2. В n8n создайте credential **Telegram API** → вставьте токен.
+
+### 1.2 OpenAI
+1. Получите API-ключ на platform.openai.com.
+2. В n8n создайте credential **OpenAi API** → вставьте ключ.
+
+### 1.3 Google Sheets — knowledge base
+Создайте одну Google-таблицу с листами, повторяющими файлы из `knowledge/`:
+
+| Лист            | Колонки (первая строка = заголовки)                              | Источник |
+|-----------------|--------------------------------------------------------------------|----------|
+| `content_topics`| `niche, rubric, topic, platform, tone, goal, format_hint`         | `knowledge/content_topics.csv` |
+| `hashtags`      | `niche, platform, category, hashtag`                               | `knowledge/hashtags.csv` |
+| `cta_bank`      | `goal, tone, platform, cta`                                        | `knowledge/cta_bank.csv` |
+| `hooks`         | `type, platform, tone, text`                                       | `knowledge/hooks.csv` |
+| `logs`          | `timestamp, chatId, niche, platform, goal, topic, format, tone, result` | создать пустым, только заголовки |
+
+Проще всего: импортировать каждый CSV из `knowledge/` в Google Sheets как отдельный лист (File → Import → Insert as new sheet).
+
+В n8n создайте credential **Google Sheets OAuth2 API** и авторизуйте доступ к этой таблице.
+
+## 2. Импорт workflow
+1. В n8n: **Workflows → Import from File** → выберите `n8n/telegram_bot_workflow.json`.
+2. Откройте каждый узел с Google Sheets (`Read Topics`, `Read Hashtags`, `Read CTA`, `Read Hooks`, `Log to Google Sheets`) и:
+   - выберите свой credential Google Sheets;
+   - в поле `Document` выберите вашу таблицу (замените плейсхолдер `REPLACE_WITH_YOUR_GOOGLE_SHEET_ID`);
+   - проверьте, что `Sheet Name` соответствует названию листа (`content_topics`, `hashtags`, `cta_bank`, `hooks`, `logs`).
+3. В узлах `Telegram Trigger` и `Send Telegram Reply` / `Send Help Message` выберите ваш Telegram credential.
+4. В узле `Call OpenAI` выберите ваш OpenAI credential. Модель по умолчанию берётся из переменной окружения `OPENAI_MODEL` (fallback `gpt-4o-mini`) — при необходимости замените на конкретное имя модели прямо в `jsonBody`.
+
+> Названия узлов и типы полей могут немного отличаться в зависимости от версии n8n (особенно Google Sheets node) — если после импорта узел показывает предупреждение, откройте его и выберите операцию **Get rows / Read rows** и нужный `Document`/`Sheet` вручную.
+
+## 3. Формат сообщения пользователю
+Бот ожидает сообщение в формате:
+```text
+niche: services
+platform: VK
+goal: leads
+topic: первая консультация
+format: cta
+tone: sales-light
+```
+Если обязательные поля (`niche`, `platform`, `goal`, `topic`) не заполнены — бот ответит подсказкой с примером формата (`Send Help Message`). Поля `format` и `tone` необязательны: при отсутствии/ошибке подставляются `draft` и `friendly` — как и в CLI-прототипе.
+
+## 4. Тест
+1. Активируйте workflow (переключатель **Active**).
+2. Напишите боту сообщение в указанном формате.
+3. Проверьте:
+   - ответ пришёл в чат и оформлен под выбранный `format`;
+   - в блоке "Проверка" видно, как учтены `platform`/`tone`;
+   - в листе `logs` появилась новая строка с параметрами запроса и результатом.
+
+## 5. Что дальше
+- Мультитенантность: продублировать workflow под каждого клиента с отдельной таблицей knowledge base и своим ботом (см. `docs/telegram_bot_concept.md`).
+- Автопостинг: следующий шаг из `docs/roadmap.md` (V6) — добавить узлы публикации после `Format Reply`.
