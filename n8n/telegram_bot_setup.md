@@ -16,13 +16,9 @@ Is Command? (IF, /start или /help)
 Send Welcome        Has Required Fields? (IF)
 Message                │ true              │ false
                         ▼                    ▼
-                  Read Topics       Send Help Message
-                     │
-                  Read Hashtags
-                     │
-                  Read CTA
-                     │
-                  Read Hooks
+                  Read Knowledge     Send Help Message
+                  Base (HTTP
+                  batchGet)
                      │
                   Build Knowledge Context (Code)
                      │
@@ -40,6 +36,8 @@ Message                │ true              │ false
 - `/start` или `/help` → `Send Welcome Message` — дружелюбное приветствие с форматом сообщения и списком допустимых `format`/`tone`;
 - сообщение без обязательных полей → `Send Help Message` — та же подсказка, но как реакция на ошибку;
 - корректное сообщение → основной сценарий генерации контента.
+
+`Read Knowledge Base` забирает все 4 листа (`content_topics`, `hashtags`, `cta_bank`, `hooks`) **одним** запросом через Google Sheets API `values:batchGet`, а не четырьмя отдельными узлами Google Sheets. Это сделано специально: у Google Sheets API квота по умолчанию — **60 read-запросов в минуту на пользователя**, и при 4 запросах на каждое сообщение боту она выжигается уже на 15 сообщениях в минуту (ошибка `429 RESOURCE_EXHAUSTED`). Один `batchGet` на сообщение снижает расход квоты в 4 раза.
 
 ## 1. Подготовка
 
@@ -74,14 +72,17 @@ Message                │ true              │ false
 
 ## 2. Импорт workflow
 1. В n8n: **Workflows → Import from File** → выберите `n8n/telegram_bot_workflow.json`.
-2. Откройте каждый узел с Google Sheets (`Read Topics`, `Read Hashtags`, `Read CTA`, `Read Hooks`, `Log to Google Sheets`) и:
+2. В узле `Read Knowledge Base`:
+   - выберите свой credential Google Sheets (тип **Google Sheets OAuth2 API**, используется здесь как generic-credential для HTTP-запроса);
+   - в поле `URL` замените плейсхолдер `REPLACE_WITH_YOUR_GOOGLE_SHEET_ID` на ID вашей таблицы (это часть ссылки на таблицу между `/d/` и `/edit`).
+3. В узле `Log to Google Sheets`:
    - выберите свой credential Google Sheets;
-   - в поле `Document` выберите вашу таблицу (замените плейсхолдер `REPLACE_WITH_YOUR_GOOGLE_SHEET_ID`);
-   - проверьте, что `Sheet Name` соответствует названию листа (`content_topics`, `hashtags`, `cta_bank`, `hooks`, `logs`).
-3. В узлах `Telegram Trigger`, `Send Welcome Message`, `Send Help Message` и `Send Telegram Reply` выберите ваш Telegram credential.
-4. В узле `Call OpenAI` выберите ваш OpenAI credential. Модель по умолчанию берётся из переменной окружения `OPENAI_MODEL` (fallback `gpt-4o-mini`) — при необходимости замените на конкретное имя модели прямо в `jsonBody`.
+   - в поле `Document` выберите вашу таблицу (замените тот же плейсхолдер);
+   - проверьте, что `Sheet Name` = `logs`.
+4. В узлах `Telegram Trigger`, `Send Welcome Message`, `Send Help Message` и `Send Telegram Reply` выберите ваш Telegram credential.
+5. В узле `Call OpenAI` выберите ваш OpenAI credential. Модель по умолчанию берётся из переменной окружения `OPENAI_MODEL` (fallback `gpt-4o-mini`) — при необходимости замените на конкретное имя модели прямо в `jsonBody`.
 
-> Названия узлов и типы полей могут немного отличаться в зависимости от версии n8n (особенно Google Sheets node) — если после импорта узел показывает предупреждение, откройте его и выберите операцию **Get rows / Read rows** и нужный `Document`/`Sheet` вручную.
+> Названия узлов и типы полей могут немного отличаться в зависимости от версии n8n (особенно Google Sheets node) — если после импорта узел показывает предупреждение, откройте его и выберите нужный `Document`/`Sheet`/credential вручную.
 
 ## 3. Формат сообщения пользователю
 Бот ожидает сообщение в формате:
@@ -103,6 +104,12 @@ tone: sales-light
    - в блоке "Проверка" видно, как учтены `platform`/`tone`;
    - в листе `logs` появилась новая строка с параметрами запроса и результатом.
 
-## 5. Что дальше
+## 5. Если снова видите ошибку 429 (Google Sheets quota)
+Текущий workflow уже делает всего 1 read-запрос к Google Sheets на сообщение (см. `Read Knowledge Base`), но лимит в 60 запросов/мин на пользователя общий для всех ваших workflow и скриптов, использующих этот же Google-аккаунт/проект. Если квота всё равно исчерпывается (много тестов подряд, несколько ботов на одном аккаунте):
+1. Подождите ~1 минуту — лимит скользящий и сбрасывается сам.
+2. В узлах `Read Knowledge Base` и `Log to Google Sheets` включите **Settings → Retry On Fail** (2-3 попытки, задержка 5-10 сек) — сглаживает кратковременные всплески.
+3. При постоянной многопользовательской нагрузке запросите увеличение квоты в Google Cloud Console → APIs & Services → Sheets API → Quotas (ссылка есть прямо в тексте ошибки 429).
+
+## 6. Что дальше
 - Мультитенантность: продублировать workflow под каждого клиента с отдельной таблицей knowledge base и своим ботом (см. `docs/telegram_bot_concept.md`).
 - Автопостинг: следующий шаг из `docs/roadmap.md` (V6) — добавить узлы публикации после `Format Reply`.

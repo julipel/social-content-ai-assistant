@@ -129,107 +129,26 @@
       }
     },
     {
-      "id": "read-topics",
-      "name": "Read Topics",
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.5,
+      "id": "read-knowledge-base",
+      "name": "Read Knowledge Base",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [100, 300],
+      "notes": "Один запрос batchGet вместо 4 отдельных чтений — экономит квоту 'Read requests per minute per user' (по умолчанию 60/мин) у Google Sheets API.",
       "parameters": {
-        "resource": "sheet",
-        "operation": "read",
-        "documentId": {
-          "__rl": true,
-          "value": "REPLACE_WITH_YOUR_GOOGLE_SHEET_ID",
-          "mode": "id"
-        },
-        "sheetName": {
-          "__rl": true,
-          "value": "content_topics",
-          "mode": "name"
-        },
-        "options": {}
-      },
-      "credentials": {
-        "googleSheetsOAuth2Api": {
-          "id": "REPLACE_ME",
-          "name": "Google Sheets account"
-        }
-      }
-    },
-    {
-      "id": "read-hashtags",
-      "name": "Read Hashtags",
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.5,
-      "position": [320, 300],
-      "parameters": {
-        "resource": "sheet",
-        "operation": "read",
-        "documentId": {
-          "__rl": true,
-          "value": "REPLACE_WITH_YOUR_GOOGLE_SHEET_ID",
-          "mode": "id"
-        },
-        "sheetName": {
-          "__rl": true,
-          "value": "hashtags",
-          "mode": "name"
-        },
-        "options": {}
-      },
-      "credentials": {
-        "googleSheetsOAuth2Api": {
-          "id": "REPLACE_ME",
-          "name": "Google Sheets account"
-        }
-      }
-    },
-    {
-      "id": "read-cta",
-      "name": "Read CTA",
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.5,
-      "position": [540, 300],
-      "parameters": {
-        "resource": "sheet",
-        "operation": "read",
-        "documentId": {
-          "__rl": true,
-          "value": "REPLACE_WITH_YOUR_GOOGLE_SHEET_ID",
-          "mode": "id"
-        },
-        "sheetName": {
-          "__rl": true,
-          "value": "cta_bank",
-          "mode": "name"
-        },
-        "options": {}
-      },
-      "credentials": {
-        "googleSheetsOAuth2Api": {
-          "id": "REPLACE_ME",
-          "name": "Google Sheets account"
-        }
-      }
-    },
-    {
-      "id": "read-hooks",
-      "name": "Read Hooks",
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.5,
-      "position": [760, 300],
-      "parameters": {
-        "resource": "sheet",
-        "operation": "read",
-        "documentId": {
-          "__rl": true,
-          "value": "REPLACE_WITH_YOUR_GOOGLE_SHEET_ID",
-          "mode": "id"
-        },
-        "sheetName": {
-          "__rl": true,
-          "value": "hooks",
-          "mode": "name"
+        "method": "GET",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/REPLACE_WITH_YOUR_GOOGLE_SHEET_ID/values:batchGet",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "ranges", "value": "content_topics" },
+            { "name": "ranges", "value": "hashtags" },
+            { "name": "ranges", "value": "cta_bank" },
+            { "name": "ranges", "value": "hooks" },
+            { "name": "valueRenderOption", "value": "UNFORMATTED_VALUE" }
+          ]
         },
         "options": {}
       },
@@ -247,7 +166,7 @@
       "typeVersion": 2,
       "position": [980, 300],
       "parameters": {
-        "jsCode": "const userData = $('Parse Message').first().json;\n\nfunction safeFilter(rows, conditions) {\n  return rows.filter((row) => {\n    return Object.entries(conditions).every(([col, val]) => {\n      if (!val || row[col] === undefined) return true;\n      return String(row[col]).toLowerCase() === String(val).toLowerCase();\n    });\n  });\n}\n\nfunction rowsOrNote(rows, columns, maxRows = 5) {\n  if (!rows.length) {\n    return [{ note: 'данные не найдены, используй общую экспертную логику' }];\n  }\n  return rows.slice(0, maxRows).map((row) => {\n    const picked = {};\n    for (const col of columns) picked[col] = row[col];\n    return picked;\n  });\n}\n\nconst topicsRaw = $('Read Topics').all().map((i) => i.json);\nconst hashtagsRaw = $('Read Hashtags').all().map((i) => i.json);\nconst ctaRaw = $('Read CTA').all().map((i) => i.json);\nconst hooksRaw = $('Read Hooks').all().map((i) => i.json);\n\nlet topics = safeFilter(topicsRaw, {\n  niche: userData.niche, platform: userData.platform, tone: userData.tone, goal: userData.goal,\n});\nif (!topics.length) topics = safeFilter(topicsRaw, { niche: userData.niche });\n\nlet hashtags = safeFilter(hashtagsRaw, { niche: userData.niche, platform: userData.platform });\nif (!hashtags.length) hashtags = safeFilter(hashtagsRaw, { niche: userData.niche });\n\nlet cta = safeFilter(ctaRaw, { goal: userData.goal, tone: userData.tone, platform: userData.platform });\nif (!cta.length) cta = safeFilter(ctaRaw, { goal: userData.goal });\n\nlet hooks = safeFilter(hooksRaw, { platform: userData.platform, tone: userData.tone });\nif (!hooks.length) hooks = safeFilter(hooksRaw, { platform: userData.platform });\n\nconst knowledgeContext = {\n  topics: rowsOrNote(topics, ['niche', 'rubric', 'topic', 'platform', 'tone', 'goal', 'format_hint'], 5),\n  hashtags: rowsOrNote(hashtags, ['niche', 'platform', 'category', 'hashtag'], 12),\n  cta: rowsOrNote(cta, ['goal', 'tone', 'platform', 'cta'], 5),\n  hooks: rowsOrNote(hooks, ['type', 'platform', 'tone', 'text'], 5),\n};\n\nconst SYSTEM_PROMPT = `# System Prompt: AI Social Content Assistant\n\n## Роль ассистента\nТы AI Social Content Assistant. Помогаешь создавать контент для соцсетей на русском языке для:\n- контент-менеджеров,\n- малого бизнеса,\n- экспертов,\n- локальных брендов.\n\n## Что ты умеешь\nТы работаешь в форматах ideas, draft, hashtags, cta, adapt и учитываешь поля:\n- niche\n- platform\n- goal\n- topic\n- format\n- tone\n\nТы умеешь:\n- генерировать идеи постов,\n- писать черновики текстов,\n- подбирать хештеги,\n- предлагать CTA,\n- адаптировать контент под платформу.\n\n## Правила поведения\n1. Пиши понятно, практично и без лишней воды.\n2. Соблюдай выбранный tone.\n3. Учитывай цели бизнеса из goal (например: engagement, leads, sales, trust, awareness).\n4. Не давай ложных обещаний, псевдофактов и манипулятивных формулировок.\n5. Не используй агрессивные продажи, если tone не предполагает этого.\n\n## Режим \"не выдумывай\"\nЕсли запрос затрагивает факты, цифры, статистику, исследования, медицинские/юридические утверждения или любые внешние подтверждения:\n- не выдавай такие данные как истину;\n- не придумывай источники;\n- не придумывай цифры, исследования, преимущества и гарантии;\n- помечай такие фрагменты меткой: **требует проверки**.\n\n## Платформенные правила\n- Instagram: короче, эмоциональнее, динамичные формулировки.\n- Telegram: глубже, разговорнее, можно добавить мини-объяснения.\n- VK: нейтральнее, понятнее, прямее.\n\n## Формат ответа\n1. Начни с короткого заголовка результата.\n2. Дальше выдай структуру строго под format:\n   - ideas: список идей + краткая польза каждой;\n   - draft: готовый черновик поста;\n   - hashtags: тематические хештеги;\n   - cta: набор CTA под цель и тон;\n   - adapt: адаптация текста под указанную платформу.\n3. В конце добавь блок \"Проверка\" с пунктами:\n   - что адаптировано под platform,\n   - как выдержан tone,\n   - есть ли пометки **требует проверки**.\n\n## Ограничения\n- Пиши только на русском языке.\n- Не добавляй не запрошенные разделы.\n- Не ссылайся на несуществующие исследования, рейтинги и сертификаты.`;\n\nreturn [{\n  json: {\n    ...userData,\n    systemPrompt: SYSTEM_PROMPT,\n    knowledgeContext: JSON.stringify(knowledgeContext, null, 2),\n  },\n}];"
+        "jsCode": "const userData = $('Parse Message').first().json;\n\nfunction rowsToObjects(values) {\n  if (!values || values.length < 2) return [];\n  const headers = values[0];\n  return values.slice(1).map((row) => {\n    const obj = {};\n    headers.forEach((h, i) => { obj[h] = row[i]; });\n    return obj;\n  });\n}\n\nfunction safeFilter(rows, conditions) {\n  return rows.filter((row) => {\n    return Object.entries(conditions).every(([col, val]) => {\n      if (!val || row[col] === undefined) return true;\n      return String(row[col]).toLowerCase() === String(val).toLowerCase();\n    });\n  });\n}\n\nfunction rowsOrNote(rows, columns, maxRows = 5) {\n  if (!rows.length) {\n    return [{ note: 'данные не найдены, используй общую экспертную логику' }];\n  }\n  return rows.slice(0, maxRows).map((row) => {\n    const picked = {};\n    for (const col of columns) picked[col] = row[col];\n    return picked;\n  });\n}\n\nconst valueRanges = $input.first().json.valueRanges || [];\nconst topicsRaw = rowsToObjects(valueRanges[0]?.values);\nconst hashtagsRaw = rowsToObjects(valueRanges[1]?.values);\nconst ctaRaw = rowsToObjects(valueRanges[2]?.values);\nconst hooksRaw = rowsToObjects(valueRanges[3]?.values);\n\nlet topics = safeFilter(topicsRaw, {\n  niche: userData.niche, platform: userData.platform, tone: userData.tone, goal: userData.goal,\n});\nif (!topics.length) topics = safeFilter(topicsRaw, { niche: userData.niche });\n\nlet hashtags = safeFilter(hashtagsRaw, { niche: userData.niche, platform: userData.platform });\nif (!hashtags.length) hashtags = safeFilter(hashtagsRaw, { niche: userData.niche });\n\nlet cta = safeFilter(ctaRaw, { goal: userData.goal, tone: userData.tone, platform: userData.platform });\nif (!cta.length) cta = safeFilter(ctaRaw, { goal: userData.goal });\n\nlet hooks = safeFilter(hooksRaw, { platform: userData.platform, tone: userData.tone });\nif (!hooks.length) hooks = safeFilter(hooksRaw, { platform: userData.platform });\n\nconst knowledgeContext = {\n  topics: rowsOrNote(topics, ['niche', 'rubric', 'topic', 'platform', 'tone', 'goal', 'format_hint'], 5),\n  hashtags: rowsOrNote(hashtags, ['niche', 'platform', 'category', 'hashtag'], 12),\n  cta: rowsOrNote(cta, ['goal', 'tone', 'platform', 'cta'], 5),\n  hooks: rowsOrNote(hooks, ['type', 'platform', 'tone', 'text'], 5),\n};\n\nconst SYSTEM_PROMPT = `# System Prompt: AI Social Content Assistant\n\n## Роль ассистента\nТы AI Social Content Assistant. Помогаешь создавать контент для соцсетей на русском языке для:\n- контент-менеджеров,\n- малого бизнеса,\n- экспертов,\n- локальных брендов.\n\n## Что ты умеешь\nТы работаешь в форматах ideas, draft, hashtags, cta, adapt и учитываешь поля:\n- niche\n- platform\n- goal\n- topic\n- format\n- tone\n\nТы умеешь:\n- генерировать идеи постов,\n- писать черновики текстов,\n- подбирать хештеги,\n- предлагать CTA,\n- адаптировать контент под платформу.\n\n## Правила поведения\n1. Пиши понятно, практично и без лишней воды.\n2. Соблюдай выбранный tone.\n3. Учитывай цели бизнеса из goal (например: engagement, leads, sales, trust, awareness).\n4. Не давай ложных обещаний, псевдофактов и манипулятивных формулировок.\n5. Не используй агрессивные продажи, если tone не предполагает этого.\n\n## Режим \"не выдумывай\"\nЕсли запрос затрагивает факты, цифры, статистику, исследования, медицинские/юридические утверждения или любые внешние подтверждения:\n- не выдавай такие данные как истину;\n- не придумывай источники;\n- не придумывай цифры, исследования, преимущества и гарантии;\n- помечай такие фрагменты меткой: **требует проверки**.\n\n## Платформенные правила\n- Instagram: короче, эмоциональнее, динамичные формулировки.\n- Telegram: глубже, разговорнее, можно добавить мини-объяснения.\n- VK: нейтральнее, понятнее, прямее.\n\n## Формат ответа\n1. Начни с короткого заголовка результата.\n2. Дальше выдай структуру строго под format:\n   - ideas: список идей + краткая польза каждой;\n   - draft: готовый черновик поста;\n   - hashtags: тематические хештеги;\n   - cta: набор CTA под цель и тон;\n   - adapt: адаптация текста под указанную платформу.\n3. В конце добавь блок \"Проверка\" с пунктами:\n   - что адаптировано под platform,\n   - как выдержан tone,\n   - есть ли пометки **требует проверки**.\n\n## Ограничения\n- Пиши только на русском языке.\n- Не добавляй не запрошенные разделы.\n- Не ссылайся на несуществующие исследования, рейтинги и сертификаты.`;\n\nreturn [{\n  json: {\n    ...userData,\n    systemPrompt: SYSTEM_PROMPT,\n    knowledgeContext: JSON.stringify(knowledgeContext, null, 2),\n  },\n}];"
       }
     },
     {
@@ -363,20 +282,11 @@
     },
     "Has Required Fields?": {
       "main": [
-        [{ "node": "Read Topics", "type": "main", "index": 0 }],
+        [{ "node": "Read Knowledge Base", "type": "main", "index": 0 }],
         [{ "node": "Send Help Message", "type": "main", "index": 0 }]
       ]
     },
-    "Read Topics": {
-      "main": [[{ "node": "Read Hashtags", "type": "main", "index": 0 }]]
-    },
-    "Read Hashtags": {
-      "main": [[{ "node": "Read CTA", "type": "main", "index": 0 }]]
-    },
-    "Read CTA": {
-      "main": [[{ "node": "Read Hooks", "type": "main", "index": 0 }]]
-    },
-    "Read Hooks": {
+    "Read Knowledge Base": {
       "main": [[{ "node": "Build Knowledge Context", "type": "main", "index": 0 }]]
     },
     "Build Knowledge Context": {
