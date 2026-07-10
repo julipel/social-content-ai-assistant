@@ -25,7 +25,57 @@
       "typeVersion": 2,
       "position": [-560, 300],
       "parameters": {
-        "jsCode": "const message = $input.first().json.message;\nconst text = (message && message.text) ? message.text : '';\n\nconst ALLOWED_FIELDS = ['niche', 'platform', 'goal', 'topic', 'format', 'tone'];\nconst VALID_FORMATS = ['ideas', 'draft', 'hashtags', 'cta', 'adapt'];\nconst VALID_TONES = ['expert', 'friendly', 'premium', 'casual', 'sales-light'];\n\nconst data = {};\nfor (const rawLine of text.split('\\n')) {\n  const idx = rawLine.indexOf(':');\n  if (idx === -1) continue;\n  const key = rawLine.slice(0, idx).trim().toLowerCase();\n  const value = rawLine.slice(idx + 1).trim();\n  if (ALLOWED_FIELDS.includes(key) && value) {\n    data[key] = value;\n  }\n}\n\nconst missing = ['niche', 'platform', 'goal', 'topic'].filter((f) => !data[f]);\n\nif (!data.tone || !VALID_TONES.includes(data.tone.toLowerCase())) {\n  data.tone = 'friendly';\n}\nif (!data.format || !VALID_FORMATS.includes(data.format.toLowerCase())) {\n  data.format = 'draft';\n}\n\nreturn [{\n  json: {\n    ...data,\n    chatId: message.chat.id,\n    isValid: missing.length === 0,\n    missingFields: missing,\n  },\n}];"
+        "jsCode": "const message = $input.first().json.message;\nconst text = (message && message.text) ? message.text : '';\n\nconst ALLOWED_FIELDS = ['niche', 'platform', 'goal', 'topic', 'format', 'tone'];\nconst VALID_FORMATS = ['ideas', 'draft', 'hashtags', 'cta', 'adapt'];\nconst VALID_TONES = ['expert', 'friendly', 'premium', 'casual', 'sales-light'];\nconst COMMANDS = ['/start', '/help'];\n\nconst firstToken = text.trim().split(/\\s+/)[0]?.toLowerCase() || '';\nconst isCommand = COMMANDS.includes(firstToken.split('@')[0]);\n\nconst data = {};\nfor (const rawLine of text.split('\\n')) {\n  const idx = rawLine.indexOf(':');\n  if (idx === -1) continue;\n  const key = rawLine.slice(0, idx).trim().toLowerCase();\n  const value = rawLine.slice(idx + 1).trim();\n  if (ALLOWED_FIELDS.includes(key) && value) {\n    data[key] = value;\n  }\n}\n\nconst missing = ['niche', 'platform', 'goal', 'topic'].filter((f) => !data[f]);\n\nif (!data.tone || !VALID_TONES.includes(data.tone.toLowerCase())) {\n  data.tone = 'friendly';\n}\nif (!data.format || !VALID_FORMATS.includes(data.format.toLowerCase())) {\n  data.format = 'draft';\n}\n\nreturn [{\n  json: {\n    ...data,\n    chatId: message.chat.id,\n    isCommand,\n    isValid: missing.length === 0,\n    missingFields: missing,\n  },\n}];"
+      }
+    },
+    {
+      "id": "is-command",
+      "name": "Is Command?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [-340, 300],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-is-command",
+              "leftValue": "={{$json.isCommand}}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "send-welcome-message",
+      "name": "Send Welcome Message",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [-120, 80],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{$json.chatId}}",
+        "text": "=Я AI Social Content Assistant. Помогаю готовить контент для соцсетей: идеи, черновики, хештеги, CTA и адаптацию под платформу.\n\nПришлите сообщение в формате:\nniche: beauty\nplatform: Instagram\ngoal: engagement\ntopic: тема поста\nformat: draft\ntone: friendly\n\nОбязательные поля: niche, platform, goal, topic.\nformat (необязательно): ideas / draft / hashtags / cta / adapt — по умолчанию draft.\ntone (необязательно): expert / friendly / premium / casual / sales-light — по умолчанию friendly.\n\nПримеры ниш: beauty, food, services, education.",
+        "additionalFields": {}
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "REPLACE_ME",
+          "name": "Telegram account"
+        }
       }
     },
     {
@@ -33,7 +83,7 @@
       "name": "Has Required Fields?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [-340, 300],
+      "position": [-120, 300],
       "parameters": {
         "conditions": {
           "options": {
@@ -63,7 +113,7 @@
       "name": "Send Help Message",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
-      "position": [-120, 520],
+      "position": [100, 520],
       "parameters": {
         "resource": "message",
         "operation": "sendMessage",
@@ -83,7 +133,7 @@
       "name": "Read Topics",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
-      "position": [-120, 300],
+      "position": [100, 300],
       "parameters": {
         "resource": "sheet",
         "operation": "read",
@@ -111,7 +161,7 @@
       "name": "Read Hashtags",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
-      "position": [100, 300],
+      "position": [320, 300],
       "parameters": {
         "resource": "sheet",
         "operation": "read",
@@ -139,7 +189,7 @@
       "name": "Read CTA",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
-      "position": [320, 300],
+      "position": [540, 300],
       "parameters": {
         "resource": "sheet",
         "operation": "read",
@@ -167,7 +217,7 @@
       "name": "Read Hooks",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
-      "position": [540, 300],
+      "position": [760, 300],
       "parameters": {
         "resource": "sheet",
         "operation": "read",
@@ -195,7 +245,7 @@
       "name": "Build Knowledge Context",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [760, 300],
+      "position": [980, 300],
       "parameters": {
         "jsCode": "const userData = $('Parse Message').first().json;\n\nfunction safeFilter(rows, conditions) {\n  return rows.filter((row) => {\n    return Object.entries(conditions).every(([col, val]) => {\n      if (!val || row[col] === undefined) return true;\n      return String(row[col]).toLowerCase() === String(val).toLowerCase();\n    });\n  });\n}\n\nfunction rowsOrNote(rows, columns, maxRows = 5) {\n  if (!rows.length) {\n    return [{ note: 'данные не найдены, используй общую экспертную логику' }];\n  }\n  return rows.slice(0, maxRows).map((row) => {\n    const picked = {};\n    for (const col of columns) picked[col] = row[col];\n    return picked;\n  });\n}\n\nconst topicsRaw = $('Read Topics').all().map((i) => i.json);\nconst hashtagsRaw = $('Read Hashtags').all().map((i) => i.json);\nconst ctaRaw = $('Read CTA').all().map((i) => i.json);\nconst hooksRaw = $('Read Hooks').all().map((i) => i.json);\n\nlet topics = safeFilter(topicsRaw, {\n  niche: userData.niche, platform: userData.platform, tone: userData.tone, goal: userData.goal,\n});\nif (!topics.length) topics = safeFilter(topicsRaw, { niche: userData.niche });\n\nlet hashtags = safeFilter(hashtagsRaw, { niche: userData.niche, platform: userData.platform });\nif (!hashtags.length) hashtags = safeFilter(hashtagsRaw, { niche: userData.niche });\n\nlet cta = safeFilter(ctaRaw, { goal: userData.goal, tone: userData.tone, platform: userData.platform });\nif (!cta.length) cta = safeFilter(ctaRaw, { goal: userData.goal });\n\nlet hooks = safeFilter(hooksRaw, { platform: userData.platform, tone: userData.tone });\nif (!hooks.length) hooks = safeFilter(hooksRaw, { platform: userData.platform });\n\nconst knowledgeContext = {\n  topics: rowsOrNote(topics, ['niche', 'rubric', 'topic', 'platform', 'tone', 'goal', 'format_hint'], 5),\n  hashtags: rowsOrNote(hashtags, ['niche', 'platform', 'category', 'hashtag'], 12),\n  cta: rowsOrNote(cta, ['goal', 'tone', 'platform', 'cta'], 5),\n  hooks: rowsOrNote(hooks, ['type', 'platform', 'tone', 'text'], 5),\n};\n\nconst SYSTEM_PROMPT = `# System Prompt: AI Social Content Assistant\n\n## Роль ассистента\nТы AI Social Content Assistant. Помогаешь создавать контент для соцсетей на русском языке для:\n- контент-менеджеров,\n- малого бизнеса,\n- экспертов,\n- локальных брендов.\n\n## Что ты умеешь\nТы работаешь в форматах ideas, draft, hashtags, cta, adapt и учитываешь поля:\n- niche\n- platform\n- goal\n- topic\n- format\n- tone\n\nТы умеешь:\n- генерировать идеи постов,\n- писать черновики текстов,\n- подбирать хештеги,\n- предлагать CTA,\n- адаптировать контент под платформу.\n\n## Правила поведения\n1. Пиши понятно, практично и без лишней воды.\n2. Соблюдай выбранный tone.\n3. Учитывай цели бизнеса из goal (например: engagement, leads, sales, trust, awareness).\n4. Не давай ложных обещаний, псевдофактов и манипулятивных формулировок.\n5. Не используй агрессивные продажи, если tone не предполагает этого.\n\n## Режим \"не выдумывай\"\nЕсли запрос затрагивает факты, цифры, статистику, исследования, медицинские/юридические утверждения или любые внешние подтверждения:\n- не выдавай такие данные как истину;\n- не придумывай источники;\n- не придумывай цифры, исследования, преимущества и гарантии;\n- помечай такие фрагменты меткой: **требует проверки**.\n\n## Платформенные правила\n- Instagram: короче, эмоциональнее, динамичные формулировки.\n- Telegram: глубже, разговорнее, можно добавить мини-объяснения.\n- VK: нейтральнее, понятнее, прямее.\n\n## Формат ответа\n1. Начни с короткого заголовка результата.\n2. Дальше выдай структуру строго под format:\n   - ideas: список идей + краткая польза каждой;\n   - draft: готовый черновик поста;\n   - hashtags: тематические хештеги;\n   - cta: набор CTA под цель и тон;\n   - adapt: адаптация текста под указанную платформу.\n3. В конце добавь блок \"Проверка\" с пунктами:\n   - что адаптировано под platform,\n   - как выдержан tone,\n   - есть ли пометки **требует проверки**.\n\n## Ограничения\n- Пиши только на русском языке.\n- Не добавляй не запрошенные разделы.\n- Не ссылайся на несуществующие исследования, рейтинги и сертификаты.`;\n\nreturn [{\n  json: {\n    ...userData,\n    systemPrompt: SYSTEM_PROMPT,\n    knowledgeContext: JSON.stringify(knowledgeContext, null, 2),\n  },\n}];"
       }
@@ -205,7 +255,7 @@
       "name": "Call OpenAI",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [980, 300],
+      "position": [1200, 300],
       "parameters": {
         "method": "POST",
         "url": "https://api.openai.com/v1/chat/completions",
@@ -228,7 +278,7 @@
       "name": "Format Reply",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1200, 300],
+      "position": [1420, 300],
       "parameters": {
         "jsCode": "const response = $input.first().json;\nconst resultText = response?.choices?.[0]?.message?.content || 'Не удалось получить ответ от модели.';\n\nconst userData = $('Build Knowledge Context').first().json;\n\nconst MAX_LEN = 4000;\nconst trimmedText = resultText.length > MAX_LEN\n  ? resultText.slice(0, MAX_LEN) + '\\n\\n…(ответ обрезан, уточните запрос)'\n  : resultText;\n\nreturn [{\n  json: {\n    chatId: userData.chatId,\n    niche: userData.niche,\n    platform: userData.platform,\n    goal: userData.goal,\n    topic: userData.topic,\n    format: userData.format,\n    tone: userData.tone,\n    resultText: trimmedText,\n    timestamp: new Date().toISOString(),\n  },\n}];"
       }
@@ -238,7 +288,7 @@
       "name": "Send Telegram Reply",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
-      "position": [1420, 200],
+      "position": [1640, 200],
       "parameters": {
         "resource": "message",
         "operation": "sendMessage",
@@ -260,7 +310,7 @@
       "name": "Log to Google Sheets",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
-      "position": [1420, 420],
+      "position": [1640, 420],
       "parameters": {
         "resource": "sheet",
         "operation": "append",
@@ -303,7 +353,13 @@
       "main": [[{ "node": "Parse Message", "type": "main", "index": 0 }]]
     },
     "Parse Message": {
-      "main": [[{ "node": "Has Required Fields?", "type": "main", "index": 0 }]]
+      "main": [[{ "node": "Is Command?", "type": "main", "index": 0 }]]
+    },
+    "Is Command?": {
+      "main": [
+        [{ "node": "Send Welcome Message", "type": "main", "index": 0 }],
+        [{ "node": "Has Required Fields?", "type": "main", "index": 0 }]
+      ]
     },
     "Has Required Fields?": {
       "main": [

@@ -10,34 +10,48 @@ Telegram Trigger
       │
 Parse Message (Code)
       │
-Has Required Fields? (IF)
-   │ true              │ false
-   ▼                    ▼
-Read Topics       Send Help Message
-   │
-Read Hashtags
-   │
-Read CTA
-   │
-Read Hooks
-   │
-Build Knowledge Context (Code)
-   │
-Call OpenAI (HTTP Request)
-   │
-Format Reply (Code)
-   │            │
-Send Telegram   Log to Google Sheets
-Reply
+Is Command? (IF, /start или /help)
+   │ true                │ false
+   ▼                      ▼
+Send Welcome        Has Required Fields? (IF)
+Message                │ true              │ false
+                        ▼                    ▼
+                  Read Topics       Send Help Message
+                     │
+                  Read Hashtags
+                     │
+                  Read CTA
+                     │
+                  Read Hooks
+                     │
+                  Build Knowledge Context (Code)
+                     │
+                  Call OpenAI (HTTP Request)
+                     │
+                  Format Reply (Code)
+                     │            │
+                  Send Telegram   Log to Google Sheets
+                  Reply
 ```
 
 `Parse Message`, `Build Knowledge Context` и `Format Reply` — это точное повторение логики `prototype/prompt_runner.py` (парсинг полей, `_safe_filter` с fallback, `rows_or_note`, системный промпт), перенесённое в Code-узлы n8n.
+
+Бот различает три ситуации на входе:
+- `/start` или `/help` → `Send Welcome Message` — дружелюбное приветствие с форматом сообщения и списком допустимых `format`/`tone`;
+- сообщение без обязательных полей → `Send Help Message` — та же подсказка, но как реакция на ошибку;
+- корректное сообщение → основной сценарий генерации контента.
 
 ## 1. Подготовка
 
 ### 1.1 Telegram-бот
 1. Напишите [@BotFather](https://t.me/BotFather), выполните `/newbot`, получите токен.
 2. В n8n создайте credential **Telegram API** → вставьте токен.
+3. Настройте меню команд бота — в @BotFather выполните `/setcommands`, выберите бота и отправьте:
+   ```text
+   start - Как пользоваться ботом
+   help - Формат сообщения и примеры
+   ```
+   После этого у пользователя появится кнопка "Меню" (значок `/` рядом с полем ввода) с этими подсказками. Сами команды `/start` и `/help` уже обрабатываются в workflow узлом `Is Command?` → `Send Welcome Message`.
 
 ### 1.2 OpenAI
 1. Получите API-ключ на platform.openai.com.
@@ -64,7 +78,7 @@ Reply
    - выберите свой credential Google Sheets;
    - в поле `Document` выберите вашу таблицу (замените плейсхолдер `REPLACE_WITH_YOUR_GOOGLE_SHEET_ID`);
    - проверьте, что `Sheet Name` соответствует названию листа (`content_topics`, `hashtags`, `cta_bank`, `hooks`, `logs`).
-3. В узлах `Telegram Trigger` и `Send Telegram Reply` / `Send Help Message` выберите ваш Telegram credential.
+3. В узлах `Telegram Trigger`, `Send Welcome Message`, `Send Help Message` и `Send Telegram Reply` выберите ваш Telegram credential.
 4. В узле `Call OpenAI` выберите ваш OpenAI credential. Модель по умолчанию берётся из переменной окружения `OPENAI_MODEL` (fallback `gpt-4o-mini`) — при необходимости замените на конкретное имя модели прямо в `jsonBody`.
 
 > Названия узлов и типы полей могут немного отличаться в зависимости от версии n8n (особенно Google Sheets node) — если после импорта узел показывает предупреждение, откройте его и выберите операцию **Get rows / Read rows** и нужный `Document`/`Sheet` вручную.
