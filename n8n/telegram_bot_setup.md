@@ -74,7 +74,7 @@ Message                │ true              │ false
 1. В n8n: **Workflows → Import from File** → выберите `n8n/telegram_bot_workflow.json`.
 2. В узле `Read Knowledge Base`:
    - выберите свой credential Google Sheets (тип **Google Sheets OAuth2 API**, используется здесь как generic-credential для HTTP-запроса);
-   - в поле `URL` замените плейсхолдер `REPLACE_WITH_YOUR_GOOGLE_SHEET_ID` на ID вашей таблицы (это часть ссылки на таблицу между `/d/` и `/edit`).
+   - в поле `URL` замените **только** сегмент `REPLACE_WITH_YOUR_GOOGLE_SHEET_ID` на ID вашей таблицы (это часть ссылки на таблицу между `/d/` и `/edit`, например `1AbCDefGhIjKLmnoPQRstuVWxyz`) — остальную часть URL (`.../values:batchGet?ranges=...`) не трогайте.
 3. В узле `Log to Google Sheets`:
    - выберите свой credential Google Sheets;
    - в поле `Document` выберите вашу таблицу (замените тот же плейсхолдер);
@@ -110,6 +110,9 @@ tone: sales-light
 2. В узлах `Read Knowledge Base` и `Log to Google Sheets` включите **Settings → Retry On Fail** (2-3 попытки, задержка 5-10 сек) — сглаживает кратковременные всплески.
 3. При постоянной многопользовательской нагрузке запросите увеличение квоты в Google Cloud Console → APIs & Services → Sheets API → Quotas (ссылка есть прямо в тексте ошибки 429).
 
-## 6. Что дальше
+## 6. Ошибка 404 "Requested entity was not found" от Google Sheets
+Значит в узле `Read Knowledge Base` (или `Log to Google Sheets`) остался плейсхолдер `REPLACE_WITH_YOUR_GOOGLE_SHEET_ID` — Google Sheets API пытается найти таблицу с ID `REPLACE_WITH_YOUR_GOOGLE_SHEET_ID`, которой не существует. Откройте узел и вставьте реальный ID таблицы (см. шаг 2.2 выше).
+
+## 7. Что дальше
 - Мультитенантность: продублировать workflow под каждого клиента с отдельной таблицей knowledge base и своим ботом (см. `docs/telegram_bot_concept.md`).
 - Автопостинг: следующий шаг из `docs/roadmap.md` (V6) — добавить узлы публикации после `Format Reply`.

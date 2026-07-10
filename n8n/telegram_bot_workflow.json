@@ -134,22 +134,13 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [100, 300],
-      "notes": "Один запрос batchGet вместо 4 отдельных чтений — экономит квоту 'Read requests per minute per user' (по умолчанию 60/мин) у Google Sheets API.",
+      "notes": "Один запрос batchGet вместо 4 отдельных чтений — экономит квоту 'Read requests per minute per user' (по умолчанию 60/мин) у Google Sheets API. Query-строка передана прямо в URL (не через Query Parameters), потому что n8n схлопывает повторяющиеся имена параметров (4х 'ranges') в один — в URL это ограничение не действует.",
       "parameters": {
         "method": "GET",
-        "url": "https://sheets.googleapis.com/v4/spreadsheets/REPLACE_WITH_YOUR_GOOGLE_SHEET_ID/values:batchGet",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/REPLACE_WITH_YOUR_GOOGLE_SHEET_ID/values:batchGet?ranges=content_topics&ranges=hashtags&ranges=cta_bank&ranges=hooks&valueRenderOption=UNFORMATTED_VALUE",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "googleSheetsOAuth2Api",
-        "sendQuery": true,
-        "queryParameters": {
-          "parameters": [
-            { "name": "ranges", "value": "content_topics" },
-            { "name": "ranges", "value": "hashtags" },
-            { "name": "ranges", "value": "cta_bank" },
-            { "name": "ranges", "value": "hooks" },
-            { "name": "valueRenderOption", "value": "UNFORMATTED_VALUE" }
-          ]
-        },
+        "sendQuery": false,
         "options": {}
       },
       "credentials": {
